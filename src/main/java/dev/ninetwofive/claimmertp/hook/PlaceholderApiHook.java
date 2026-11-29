@@ -1,9 +1,11 @@
 package dev.ninetwofive.claimmertp.hook;
 
 import dev.ninetwofive.claimmertp.config.PlaceholderProcessor;
+import dev.ninetwofive.claimmertp.ClaimMeRTPPlugin;
 import me.clip.placeholderapi.PlaceholderAPI;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Bridges PlaceholderAPI into ClaimMeRTP's message pipeline.
@@ -29,5 +31,16 @@ public final class PlaceholderApiHook implements PlaceholderProcessor {
             return text;
         }
         return PlaceholderAPI.setPlaceholders(player, text);
+    }
+
+    /**
+     * Registers the {@code %claimmertp_*%} expansion. Only call this after confirming PlaceholderAPI is enabled.
+     *
+     * @param plugin the plugin
+     * @return an action that unregisters it, or {@code null} if PlaceholderAPI refused it
+     */
+    public static @Nullable Runnable registerExpansion(@NotNull ClaimMeRTPPlugin plugin) {
+        ClaimMeRtpExpansion expansion = new ClaimMeRtpExpansion(plugin);
+        return expansion.register() ? expansion::unregister : null;
     }
 }

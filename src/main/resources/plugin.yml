@@ -16,7 +16,7 @@ softdepend:
 commands:
   rtp:
     description: Randomly teleport to a safe, unclaimed location.
-    usage: /<command> [world] [biome]
+    usage: /<command> [world] [biome] | biome [world] | cancel
     aliases: [wild, randomtp]
     permission: claimmertp.use
   claimrtpadmin:

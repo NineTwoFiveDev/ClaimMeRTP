@@ -54,34 +54,55 @@ and the cost on the player's thread, charges upfront if configured, then starts 
 warmup together, so search time hides behind the countdown. When both finish it charges (if not upfront),
 preloads neighbouring chunks, teleports with `teleportAsync`, resets fall damage, starts arrival
 protection, plays the sound/title/message and starts the cooldown. Any failure refunds as configured.
-Phase 5 adds the listeners that call `WarmupManager#handleMove` / `#handleDamage`,
-`TeleportService#isProtected` and `TeleportService#cancel` on quit.
+`PlayerStateListener` feeds moves, teleports and damage into the warmup, cancels damage during
+arrival protection (attacking ends it early) and cancels the RTP on death or quit.
 
 ## Biome selector, signs and zones (Phase 4)
 
 - **Biome selector.** `BiomeSelectorGui#open(player, world)` shows one icon per biome in
   `biome-selector.biomes` that exists on the server and isn't blacklisted. Clicking one runs a normal
-  RTP (warmup, cooldown, cost) restricted to that biome. Needs `claimmertp.biome`. `/rtp biome` in
-  Phase 5 opens it.
+  RTP (warmup, cooldown, cost) restricted to that biome. Needs `claimmertp.biome`. `/rtp biome`
+  opens it.
 - **Signs.** An admin with `claimmertp.admin.sign` writes `[rtp]` on line 1, a world on line 2 (blank =
   this world) and an optional biome on line 3. The sign is restyled with `signs.lines`, waxed, and its
   target stored in the sign's persistent data. Right-clicking needs `claimmertp.sign.use`. Only sign
   admins can break an RTP sign or a block touching it; fire, explosions and pistons can't.
 - **Zones.** Boxes stored in `zones.yml`. Walking from outside into a zone starts an RTP to its target
-  world (and biome). `ZoneManager` holds per-admin corner selections and create / remove, which the
-  Phase 5 `/claimrtpadmin zone` commands use. Zone warmup is off by default because walking would
+  world (and biome). `ZoneManager` holds per-admin corner selections and create / remove,  used by
+  `/claimrtpadmin zone`. Zone warmup is off by default because walking would
   cancel it.
 
 Signs, zones and the GUI all go through `RtpTargets` for world and biome checks, so they follow the same
 rules as `/rtp`.
 
 `./gradlew test` covers settings parsing, candidate sampling, claim buffers and nudging, the queue,
-cooldown rules and persistence, world / biome resolution, and zone bounds and storage.
+cooldown rules and persistence, world / biome resolution, `/rtp` argument parsing, and zones
+(bounds, manager, storage).
 The terrain validator needs a live server, so try it with `./gradlew runServer` or `runFolia`.
+
+## Commands, permissions and placeholders (Phase 5)
+
+| Command | Permission | What it does |
+| --- | --- | --- |
+| `/rtp` | `claimmertp.use` | RTP in this world, or `fallback-world` if this one is disabled |
+| `/rtp <world>` | `claimmertp.world.<name>` or `claimmertp.world.*` | RTP into another enabled world |
+| `/rtp [world] <biome>` | `claimmertp.biome` | RTP into a biome, e.g. `/rtp desert` |
+| `/rtp biome [world]` | `claimmertp.biome` | open the biome selector |
+| `/rtp cancel` | `claimmertp.use` | cancel your RTP (refunds as configured) |
+| `/crtpa reload` | `claimmertp.admin.reload` | reload config.yml and messages.yml |
+| `/crtpa send <player> [world] [biome]` | `claimmertp.admin.send` | RTP someone, with no warmup, cooldown or cost |
+| `/crtpa sign` | `claimmertp.admin.sign` | how to make an RTP sign |
+| `/crtpa zone pos1\|pos2\|create\|remove\|list` | `claimmertp.admin.zone` | manage RTP zones |
+| `/crtpa debug` | `claimmertp.admin.debug` | queue, cache, claim and economy status |
+
+A world name always wins over the `biome` / `cancel` keywords and over a biome of the same name.
+
+PlaceholderAPI (`placeholderapi.register-expansion`): `%claimmertp_cooldown%`, `_cooldown_seconds`,
+`_on_cooldown`, `_cost`, `_cost_raw`, `_in_progress`, `_world_enabled`, `_queue_running`, `_queue_waiting`.
 
 ## Project layout
 
-Files marked ✓ exist; the rest arrive in later phases.
+All five phases are in place.
 
 ```
 ClaimMeRTP/
@@ -116,7 +137,7 @@ ClaimMeRTP/
         │   └── BlockMatcher.java            ✓ materials + #tags
         ├── hook/
         │   ├── PlaceholderApiHook.java      ✓ message placeholder expansion
-        │   └── PlaceholderExpansion.java      Phase 5  %claimmertp_*% placeholders
+        │   └── ClaimMeRtpExpansion.java     ✓ %claimmertp_*% placeholders
         ├── claim/                           ✓ Phase 2
         │   ├── ClaimProvider.java           ✓ claim lookup abstraction
         │   ├── ClaimMeClaimProvider.java    ✓ ClaimMe public API adapter (only class touching ClaimMe)
@@ -161,10 +182,11 @@ ClaimMeRTP/
         │   ├── ZoneManager.java             ✓ lock-free snapshot, corner selections, async saves
         │   ├── ZoneStorage.java             ✓ atomic zones.yml
         │   └── ZoneListener.java            ✓ walk-in trigger with per-player cooldown
-        ├── command/
-        │   ├── RtpCommand.java                Phase 5
-        │   └── AdminCommand.java              Phase 5
-        └── listener/
-            ├── WarmupCancelListener.java      Phase 5  move / damage
-            └── PlayerQuitListener.java        Phase 5  cleanup
+        ├── command/                         ✓ Phase 5
+        │   ├── RtpCommand.java              ✓ /rtp [world] [biome] | biome [world] | cancel
+        │   ├── RtpArguments.java            ✓ pure argument parser
+        │   ├── AdminCommand.java            ✓ reload / send / sign / zone / debug
+        │   └── Targets.java, Completions.java  ✓
+        └── listener/                        ✓ Phase 5
+            └── PlayerStateListener.java     ✓ warmup cancel, arrival protection, quit / death cleanup
 ```

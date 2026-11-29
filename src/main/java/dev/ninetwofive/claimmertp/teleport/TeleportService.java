@@ -27,6 +27,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -139,6 +140,22 @@ public final class TeleportService {
     }
 
     /**
+     * Returns what an RTP into a world costs a player, before any per-source rule switches the cost off.
+     *
+     * @param hasPermission the player's permission check
+     * @param economy       the economy settings
+     * @param world         the target world's settings
+     * @return the cost, 0 when free, disabled or bypassed
+     */
+    public static double costFor(@NotNull Predicate<String> hasPermission,
+                                 @NotNull EconomySettings economy, @NotNull WorldSettings world) {
+        if (!economy.enabled() || hasPermission.test(BYPASS_COST_PERMISSION)) {
+            return 0.0;
+        }
+        return Math.max(0.0, world.cost().orElse(economy.cost()));
+    }
+
+    /**
      * Cancels a player's RTP, for example when they quit. Refunds as configured.
      *
      * @param playerId the player
@@ -240,10 +257,7 @@ public final class TeleportService {
 
         // Cost.
         EconomySettings eco = snapshot.economy();
-        double cost = 0.0;
-        if (options.applyCost() && eco.enabled() && !player.hasPermission(BYPASS_COST_PERMISSION)) {
-            cost = Math.max(0.0, ws.cost().orElse(eco.cost()));
-        }
+        double cost = options.applyCost() ? costFor(player::hasPermission, eco, ws) : 0.0;
         request.cost = cost;
         if (cost > 0) {
             EconomyService money = economy.get();

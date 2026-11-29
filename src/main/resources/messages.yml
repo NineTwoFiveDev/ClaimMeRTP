@@ -31,6 +31,9 @@ rtp:
   teleport-failed: '<prefix><red>The teleport was interrupted. You were not charged.'
   title: '<gradient:#3ec1d3:#2d7dd2><bold>Whoosh!</bold></gradient>'
   subtitle: '<gray><x>, <z> · <biome>'
+  usage: '<prefix><gray>Usage: <white>/<label> [world] [biome]</white>, <white>/<label> biome [world]</white> or <white>/<label> cancel</white>'
+  cancelled: '<prefix><gray>Your random teleport was cancelled.'
+  nothing-to-cancel: '<prefix><red>You don''t have a random teleport in progress.'
 
 warmup:
   started: '<prefix><gray>Teleporting in <white><seconds>s</white>. Don''t move or take damage.'
@@ -79,7 +82,12 @@ zone:
   removed: '<prefix><gray>RTP zone <white><zone></white> removed.'
   exists: '<prefix><red>An RTP zone named <white><zone></white> already exists.'
   not-found: '<prefix><red>No RTP zone named <white><zone></white>.'
-  selection-incomplete: '<prefix><red>Set both corners first.'
+  selection-incomplete: '<prefix><red>Set both corners first with <white>/<label> zone pos1</white> and <white>pos2</white>.'
+  corner-set: '<prefix><green>Corner <white><corner></white> set to <white><x></white>, <white><y></white>, <white><z></white> in <white><world></white>.'
+  list-header: '<prefix><gray>RTP zones (<white><count></white>):'
+  list-entry: '<dark_gray> - <white><zone></white> <gray><world> <min> → <max> ⇒ <target> <dark_gray>(<biome>)'
+  list-empty: '<prefix><gray>There are no RTP zones.'
+  usage: '<prefix><gray>Usage: <white>/<label> zone pos1|pos2|list</white>, <white>zone create <name> [world] [biome]</white> or <white>zone remove <name></white>'
   entered: '<prefix><gray>You stepped into an RTP zone.'
   invalid-name: '<prefix><red>Zone names use 1-32 letters, digits, <white>_</white> or <white>-</white>.'
   different-worlds: '<prefix><red>Both corners must be in the same world.'
@@ -89,7 +97,28 @@ admin:
   help:
     - '<dark_aqua><bold>ClaimMeRTP</bold> <gray>admin commands'
     - '<white>/<label> reload</white> <dark_gray>-</dark_gray> <gray>reload config and messages'
-    - '<white>/<label> send <player> [world]</white> <dark_gray>-</dark_gray> <gray>RTP another player'
-    - '<white>/<label> zone <create|remove|list> [name]</white> <dark_gray>-</dark_gray> <gray>manage RTP zones'
+    - '<white>/<label> send <player> [world] [biome]</white> <dark_gray>-</dark_gray> <gray>RTP another player'
+    - '<white>/<label> sign</white> <dark_gray>-</dark_gray> <gray>how to make an RTP sign'
+    - '<white>/<label> zone <pos1|pos2|create|remove|list> [name]</white> <dark_gray>-</dark_gray> <gray>manage RTP zones'
     - '<white>/<label> debug</white> <dark_gray>-</dark_gray> <gray>search diagnostics'
   sent: '<prefix><green>Sending <white><player></white> to a random location.'
+  send-usage: '<prefix><gray>Usage: <white>/<label> send <player> [world] [biome]</white>'
+  send-failed: '<prefix><red>Couldn''t send <white><player></white>: <white><reason></white>.'
+  sign-help:
+    - '<prefix><gray>To make an RTP sign, write on a sign:'
+    - '<dark_gray> 1 <white><tag></white>'
+    - '<dark_gray> 2 <gray>world name, or blank for this world'
+    - '<dark_gray> 3 <gray>biome such as <white>desert</white>, or blank for any'
+    - '<gray>Break the sign to remove it.'
+  debug:
+    - '<dark_aqua><bold>ClaimMeRTP</bold> <gray>diagnostics'
+    - '<gray>Platform: <white><platform></white> · Claims: <white><claims></white> · Economy: <white><economy></white>'
+    - '<gray>Searches running: <white><running></white> · queued: <white><queued></white>'
+    - '<gray>Cached spots: <white><cache></white>'
+    - '<gray>RTP zones: <white><zones></white> · Players in an RTP: <white><busy></white>'
+
+placeholder:
+  # Text for %claimmertp_cooldown% when the player can RTP.
+  ready: 'Ready'
+  # Text for %claimmertp_cost% when the RTP is free.
+  free: 'Free'

@@ -1,11 +1,14 @@
 package dev.ninetwofive.claimmertp;
 
 import dev.ninetwofive.claimmertp.claim.ClaimProviderHolder;
+import dev.ninetwofive.claimmertp.command.AdminCommand;
+import dev.ninetwofive.claimmertp.command.RtpCommand;
 import dev.ninetwofive.claimmertp.config.ConfigManager;
 import dev.ninetwofive.claimmertp.config.Messages;
 import dev.ninetwofive.claimmertp.economy.EconomyServices;
 import dev.ninetwofive.claimmertp.gui.BiomeSelectorGui;
 import dev.ninetwofive.claimmertp.hook.PlaceholderApiHook;
+import dev.ninetwofive.claimmertp.listener.PlayerStateListener;
 import dev.ninetwofive.claimmertp.platform.ServerPlatform;
 import dev.ninetwofive.claimmertp.scheduler.TaskScheduler;
 import dev.ninetwofive.claimmertp.scheduler.TaskSchedulers;
@@ -30,6 +33,8 @@ import java.util.List;
 import java.util.logging.Level;
 import org.bukkit.Material;
 import org.bukkit.Tag;
+import org.bukkit.command.PluginCommand;
+import org.bukkit.command.TabExecutor;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
@@ -38,8 +43,7 @@ import org.jetbrains.annotations.NotNull;
  * ClaimMeRTP entry point.
  *
  * <p>Owns the long-lived services (scheduler, configuration, messages) and exposes them to the
- * rest of the plugin. Feature modules (search engine, warmups, GUIs, commands) are registered here
- * as they are added.</p>
+ * rest of the plugin, and registers the commands, listeners and placeholders.</p>
  */
 public final class ClaimMeRTPPlugin extends JavaPlugin {
 
@@ -60,6 +64,7 @@ public final class ClaimMeRTPPlugin extends JavaPlugin {
     private TeleportService teleports;
     private BiomeSelectorGui biomeSelector;
     private ZoneManager zones;
+    private Runnable unregisterPlaceholders;
 
     @Override
     public void onEnable() {
@@ -87,11 +92,17 @@ public final class ClaimMeRTPPlugin extends JavaPlugin {
         startSearchEngine();
         startTeleportServices();
         startInteractions();
+        registerCommands();
+        registerPlaceholders();
         getLogger().info("Enabled on " + platform.displayName() + " (" + getServer().getVersion() + ").");
     }
 
     @Override
     public void onDisable() {
+        if (unregisterPlaceholders != null) {
+            unregisterPlaceholders.run();
+            unregisterPlaceholders = null;
+        }
         if (teleports != null) {
             teleports.shutdown();
         }
@@ -276,6 +287,47 @@ public final class ClaimMeRTPPlugin extends JavaPlugin {
         plugins.registerEvents(new ZoneListener(getServer(), this::settings, messages, teleports, zones, Biomes::exists),
                 this);
         getLogger().info("Loaded " + zones.zones().size() + " RTP zone(s).");
+    }
+
+    private void registerCommands() {
+        bind("rtp", new RtpCommand(getServer(), this::settings, messages, teleports, biomeSelector, Biomes::exists));
+        bind("claimrtpadmin", new AdminCommand(this, Biomes::exists));
+        getServer().getPluginManager().registerEvents(new PlayerStateListener(teleports, warmups, zones), this);
+    }
+
+    private void bind(@NotNull String name, @NotNull TabExecutor executor) {
+        PluginCommand command = getCommand(name);
+        if (command == null) {
+            getLogger().severe("Command /" + name + " is missing from plugin.yml; it won't work.");
+            return;
+        }
+        command.setExecutor(executor);
+        command.setTabCompleter(executor);
+    }
+
+    private void registerPlaceholders() {
+        if (!getServer().getPluginManager().isPluginEnabled(PlaceholderApiHook.PLUGIN_NAME)
+                || !configs.config().getBoolean("placeholderapi.register-expansion", true)) {
+            return;
+        }
+        // Goes through PlaceholderApiHook so no PlaceholderAPI class is loaded when it's absent.
+        unregisterPlaceholders = PlaceholderApiHook.registerExpansion(this);
+        if (unregisterPlaceholders != null) {
+            getLogger().info("Registered %claimmertp_*% placeholders.");
+        } else {
+            getLogger().warning("PlaceholderAPI refused the %claimmertp_*% expansion.");
+        }
+    }
+
+    /**
+     * Returns the active claim provider's name, for diagnostics.
+     *
+     * @return the name
+     * @throws IllegalStateException if the plugin is not enabled
+     */
+    public @NotNull String claimProviderName() {
+        ClaimProviderHolder holder = requireEnabled(claims);
+        return holder.name() + (holder.isActive() ? "" : " (inactive)");
     }
 
     /** Runs on an async thread. */
