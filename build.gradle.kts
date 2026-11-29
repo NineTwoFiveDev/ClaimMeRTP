@@ -16,6 +16,10 @@ dependencies {
     compileOnly("io.papermc.paper:paper-api:$minecraftVersion-R0.1-SNAPSHOT")
 
     // Optional soft-dependencies, resolved from the running server.
+    // ClaimMe: only the public dev.ninetwofive.claimme.api package may be used.
+    compileOnly("com.github.NineTwoFiveDev:ClaimMe:V1.1.0:thin") {
+        isTransitive = false
+    }
     compileOnly("com.github.MilkBowl:VaultAPI:1.7.1") {
         exclude(group = "org.bukkit", module = "bukkit")
     }

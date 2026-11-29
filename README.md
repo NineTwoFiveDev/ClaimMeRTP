@@ -12,7 +12,8 @@ Runs on **Paper**, **Purpur** and **Folia** (Minecraft 1.21.4 and newer, matchin
 ```
 
 BoostedYAML (and its SnakeYAML Engine dependency) is shaded and relocated to
-`dev.ninetwofive.claimmertp.libs`. Paper API, Vault and PlaceholderAPI are `compileOnly`.
+`dev.ninetwofive.claimmertp.libs`. Paper API, ClaimMe (public `ClaimMeApi` from release V1.1.0, via JitPack), Vault and
+PlaceholderAPI are `compileOnly`.
 
 ## Threading rules
 
