@@ -39,12 +39,17 @@ import org.jetbrains.annotations.Nullable;
  * @param cooldown       cooldown rules
  * @param economy        cost rules
  * @param teleport       arrival effects
+ * @param biomeSelector  biome targeting
+ * @param signs          RTP signs
+ * @param zones          RTP zones
  */
 public record RtpSettings(boolean debug, @NotNull Map<String, WorldSettings> worlds,
                           @NotNull Optional<String> fallbackWorld, @NotNull SearchSettings search,
                           @NotNull SafetySettings safety, @NotNull ClaimSettings claims,
                           @NotNull WarmupSettings warmup, @NotNull CooldownSettings cooldown,
-                          @NotNull EconomySettings economy, @NotNull TeleportSettings teleport) {
+                          @NotNull EconomySettings economy, @NotNull TeleportSettings teleport,
+                          @NotNull BiomeSelectorSettings biomeSelector, @NotNull SignSettings signs,
+                          @NotNull ZoneSettings zones) {
 
     /**
      * Copies the world map.
@@ -59,6 +64,9 @@ public record RtpSettings(boolean debug, @NotNull Map<String, WorldSettings> wor
         Objects.requireNonNull(cooldown, "cooldown");
         Objects.requireNonNull(economy, "economy");
         Objects.requireNonNull(teleport, "teleport");
+        Objects.requireNonNull(biomeSelector, "biomeSelector");
+        Objects.requireNonNull(signs, "signs");
+        Objects.requireNonNull(zones, "zones");
     }
 
     /**
@@ -99,7 +107,8 @@ public record RtpSettings(boolean debug, @NotNull Map<String, WorldSettings> wor
                 ? Optional.empty() : Optional.of(fallback.trim());
         return new RtpSettings(root.getBoolean("debug", false), worlds, fallbackWorld,
                 parser.search(root), parser.safety(root, tagResolver), parser.claims(root),
-                parser.warmup(root), parser.cooldown(root), parser.economy(root), parser.teleport(root));
+                parser.warmup(root), parser.cooldown(root), parser.economy(root), parser.teleport(root),
+                parser.biomeSelector(root), parser.signs(root), parser.zones(root));
     }
 
     /** Reads sections with defaults, clamping and reporting bad values. */
@@ -274,6 +283,65 @@ public record RtpSettings(boolean debug, @NotNull Map<String, WorldSettings> wor
                     intBetween(root, p + "title.fade-in-ms", 250, 0, 10_000),
                     intBetween(root, p + "title.stay-ms", 1500, 0, 30_000),
                     intBetween(root, p + "title.fade-out-ms", 500, 0, 10_000));
+        }
+
+        @NotNull BiomeSelectorSettings biomeSelector(@NotNull Section root) {
+            String p = "biome-selector.";
+            Map<NamespacedKey, Material> biomes = new LinkedHashMap<>();
+            Section section = root.getSection(p + "biomes");
+            if (section != null) {
+                for (Object key : section.getKeys()) {
+                    NamespacedKey biome = biomeKey(String.valueOf(key));
+                    if (biome == null) {
+                        warnings.accept(p + "biomes: invalid biome '" + key + "'; skipped");
+                        continue;
+                    }
+                    Object value = section.get(Route.from(key));
+                    Material icon = value == null ? null : Material.matchMaterial(String.valueOf(value));
+                    if (icon == null || icon.name().endsWith("AIR")) {
+                        warnings.accept(p + "biomes." + key + ": unknown icon '" + value + "'; using GRASS_BLOCK");
+                        icon = Material.GRASS_BLOCK;
+                    }
+                    biomes.put(biome, icon);
+                }
+            }
+            int rows = intBetween(root, p + "rows", 3, 1, 6);
+            if (biomes.size() > rows * 9) {
+                int needed = Math.min(6, (biomes.size() + 8) / 9);
+                if (needed > rows) {
+                    warnings.accept(p + "rows: " + biomes.size() + " biomes need " + needed + " rows; using " + needed);
+                    rows = needed;
+                }
+            }
+            return new BiomeSelectorSettings(root.getBoolean(p + "enabled", true), rows, biomes);
+        }
+
+        @NotNull SignSettings signs(@NotNull Section root) {
+            String p = "signs.";
+            String tag = root.getString(p + "create-tag", "[rtp]");
+            if (tag == null || tag.isBlank()) {
+                warnings.accept(p + "create-tag must not be empty; using [rtp]");
+                tag = "[rtp]";
+            }
+            List<String> lines = root.isList(p + "lines") ? root.getStringList(p + "lines")
+                    : List.of("<dark_aqua><bold>[RTP]", "<gray><world>", "<gray><biome>", "<green>Click to teleport");
+            if (lines.size() > 4) {
+                warnings.accept(p + "lines: a sign has 4 lines; extra lines are ignored");
+                lines = lines.subList(0, 4);
+            }
+            return new SignSettings(root.getBoolean(p + "enabled", true), tag.trim(), lines,
+                    root.getBoolean(p + "apply-warmup", true),
+                    root.getBoolean(p + "apply-cooldown", true),
+                    root.getBoolean(p + "apply-cost", true));
+        }
+
+        @NotNull ZoneSettings zones(@NotNull Section root) {
+            String p = "zones.";
+            return new ZoneSettings(root.getBoolean(p + "enabled", true),
+                    intBetween(root, p + "trigger-cooldown-seconds", 3, 0, 300),
+                    root.getBoolean(p + "apply-warmup", false),
+                    root.getBoolean(p + "apply-cooldown", true),
+                    root.getBoolean(p + "apply-cost", true));
         }
 
         private double doubleBetween(@NotNull Section section, @NotNull String route, double def, double min,

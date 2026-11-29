@@ -231,7 +231,9 @@ biome-selector:
 # ──────────────────────────────────────────────────────────────────────
 signs:
   enabled: true
-  # First line typed by an admin to create an RTP sign (case-insensitive).
+  # To create one, an admin (claimmertp.admin.sign) writes this on the first line,
+  # the target world on the second (blank = the sign's world) and an optional biome
+  # on the third (blank = any). Signs are waxed so players can't edit them.
   create-tag: '[rtp]'
   # Lines shown on a created sign. <world> and <biome> are replaced.
   lines:
@@ -246,7 +248,8 @@ signs:
 
 zones:
   enabled: true
-  # Seconds between zone entry checks for the same player.
+  # Walking into a zone starts an RTP. Zones are created with /claimrtpadmin zone and
+  # stored in zones.yml. A player can't trigger zones again for this many seconds.
   trigger-cooldown-seconds: 3
   apply-warmup: false
   apply-cooldown: true

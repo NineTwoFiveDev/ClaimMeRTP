@@ -64,12 +64,15 @@ biome:
   invalid: '<prefix><red>Unknown biome <white><biome></white>.'
   not-allowed: '<prefix><red>You can''t target <white><biome></white>.'
   disabled: '<prefix><red>Biome selection is disabled.'
+  # Shown on signs and zones that don't target a biome.
+  any: 'Any biome'
   no-permission: '<prefix><red>You don''t have permission to choose a biome.'
 
 sign:
   created: '<prefix><green>RTP sign created for <white><world></white>.'
   removed: '<prefix><gray>RTP sign removed.'
   invalid-world: '<prefix><red>Sign world <white><world></white> isn''t enabled for RTP.'
+  disabled: '<prefix><red>RTP signs are disabled.'
 
 zone:
   created: '<prefix><green>RTP zone <white><zone></white> created.'
@@ -78,6 +81,9 @@ zone:
   not-found: '<prefix><red>No RTP zone named <white><zone></white>.'
   selection-incomplete: '<prefix><red>Set both corners first.'
   entered: '<prefix><gray>You stepped into an RTP zone.'
+  invalid-name: '<prefix><red>Zone names use 1-32 letters, digits, <white>_</white> or <white>-</white>.'
+  different-worlds: '<prefix><red>Both corners must be in the same world.'
+  invalid-world: '<prefix><red>Zone target world <white><world></white> isn''t enabled for RTP.'
 
 admin:
   help:

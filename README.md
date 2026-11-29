@@ -57,8 +57,26 @@ protection, plays the sound/title/message and starts the cooldown. Any failure r
 Phase 5 adds the listeners that call `WarmupManager#handleMove` / `#handleDamage`,
 `TeleportService#isProtected` and `TeleportService#cancel` on quit.
 
+## Biome selector, signs and zones (Phase 4)
+
+- **Biome selector.** `BiomeSelectorGui#open(player, world)` shows one icon per biome in
+  `biome-selector.biomes` that exists on the server and isn't blacklisted. Clicking one runs a normal
+  RTP (warmup, cooldown, cost) restricted to that biome. Needs `claimmertp.biome`. `/rtp biome` in
+  Phase 5 opens it.
+- **Signs.** An admin with `claimmertp.admin.sign` writes `[rtp]` on line 1, a world on line 2 (blank =
+  this world) and an optional biome on line 3. The sign is restyled with `signs.lines`, waxed, and its
+  target stored in the sign's persistent data. Right-clicking needs `claimmertp.sign.use`. Only sign
+  admins can break an RTP sign or a block touching it; fire, explosions and pistons can't.
+- **Zones.** Boxes stored in `zones.yml`. Walking from outside into a zone starts an RTP to its target
+  world (and biome). `ZoneManager` holds per-admin corner selections and create / remove, which the
+  Phase 5 `/claimrtpadmin zone` commands use. Zone warmup is off by default because walking would
+  cancel it.
+
+Signs, zones and the GUI all go through `RtpTargets` for world and biome checks, so they follow the same
+rules as `/rtp`.
+
 `./gradlew test` covers settings parsing, candidate sampling, claim buffers and nudging, the queue,
-cooldown rules and persistence.
+cooldown rules and persistence, world / biome resolution, and zone bounds and storage.
 The terrain validator needs a live server, so try it with `./gradlew runServer` or `runFolia`.
 
 ## Project layout
@@ -124,22 +142,25 @@ ClaimMeRTP/
         │   ├── WarmupManager.java           ✓ entity-scheduler countdown, boss bar, action bar, move/damage hooks
         │   ├── CooldownManager.java         ✓ per-world and permission-group cooldowns
         │   ├── CooldownStorage.java         ✓ atomic cooldowns.properties persistence
+        │   ├── RtpTargets.java              ✓ shared world / biome resolution
         │   └── RtpOptions.java, RtpOutcome.java, WarmupCancelReason.java  ✓
         ├── economy/                         ✓ Phase 3
         │   ├── EconomyService.java          ✓ charge / refund abstraction
         │   ├── VaultEconomy.java            ✓ Vault adapter (only class touching Vault)
         │   ├── EconomyServices.java, NoEconomy.java  ✓
         ├── util/
-        │   └── Text.java                    ✓ biome display names
-        ├── gui/
-        │   └── BiomeSelectorGui.java          Phase 4
-        ├── sign/
-        │   ├── RtpSignManager.java            Phase 4
-        │   └── RtpSignListener.java           Phase 4
-        ├── zone/
-        │   ├── RtpZone.java                   Phase 4
-        │   ├── ZoneManager.java               Phase 4
-        │   └── ZoneListener.java              Phase 4
+        │   ├── Text.java                    ✓ biome display names
+        │   └── Biomes.java                  ✓ biome registry lookup
+        ├── gui/                             ✓ Phase 4
+        │   ├── BiomeSelectorGui.java        ✓ biome menu + click / drag handling
+        │   └── BiomeSelectorMenu.java       ✓ InventoryHolder (slot → biome)
+        ├── sign/                            ✓ Phase 4
+        │   └── RtpSignListener.java         ✓ create, use, protect (break / fire / explosions / pistons)
+        ├── zone/                            ✓ Phase 4
+        │   ├── RtpZone.java                 ✓ inclusive block box + target
+        │   ├── ZoneManager.java             ✓ lock-free snapshot, corner selections, async saves
+        │   ├── ZoneStorage.java             ✓ atomic zones.yml
+        │   └── ZoneListener.java            ✓ walk-in trigger with per-player cooldown
         ├── command/
         │   ├── RtpCommand.java                Phase 5
         │   └── AdminCommand.java              Phase 5

@@ -58,6 +58,18 @@ class RtpSettingsTest {
         assertTrue(s.safety().maxY().isEmpty());
         assertTrue(s.safety().blacklistedBiomes().contains(NamespacedKey.minecraft("deep_dark")));
 
+        assertTrue(s.biomeSelector().enabled());
+        assertEquals(3, s.biomeSelector().rows());
+        assertEquals(12, s.biomeSelector().biomes().size());
+        assertEquals(NamespacedKey.minecraft("plains"), s.biomeSelector().biomes().keySet().iterator().next());
+        assertEquals(Material.SAND, s.biomeSelector().biomes().get(NamespacedKey.minecraft("desert")));
+        assertEquals("[rtp]", s.signs().createTag());
+        assertEquals(4, s.signs().lines().size());
+        assertTrue(s.signs().applyWarmup());
+        assertEquals(3, s.zones().triggerCooldownSeconds());
+        assertFalse(s.zones().applyWarmup());
+        assertTrue(s.zones().applyCost());
+
         assertTrue(s.warmup().isActive());
         assertEquals(5, s.warmup().seconds());
         assertEquals(0.5, s.warmup().moveTolerance());
@@ -113,5 +125,36 @@ class RtpSettingsTest {
         assertTrue(s.debug());
         assertTrue(s.fallbackWorld().isEmpty());
         assertEquals(1, warnings.size());
+    }
+
+    @Test
+    void phaseFourSectionsAreValidated() throws IOException {
+        StringBuilder yaml = new StringBuilder("""
+                biome-selector:
+                  rows: 1
+                  biomes:
+                    'not a biome!': STONE
+                    minecraft:plains: NOT_A_MATERIAL
+                """);
+        for (int i = 0; i < 10; i++) {
+            yaml.append("    minecraft:biome_").append(i).append(": STONE\n");
+        }
+        yaml.append("""
+                signs:
+                  create-tag: '  '
+                  lines: [a, b, c, d, e]
+                zones:
+                  trigger-cooldown-seconds: 9999
+                """);
+        RtpSettings s = parse(yaml.toString());
+        assertEquals(11, s.biomeSelector().biomes().size());
+        assertEquals(Material.GRASS_BLOCK, s.biomeSelector().biomes().get(NamespacedKey.minecraft("plains")));
+        assertEquals(2, s.biomeSelector().rows(), "rows grow to fit the biomes");
+        assertEquals("[rtp]", s.signs().createTag());
+        assertEquals(List.of("a", "b", "c", "d"), s.signs().lines());
+        assertEquals(300, s.zones().triggerCooldownSeconds());
+        assertTrue(warnings.stream().anyMatch(w -> w.contains("not a biome!")), warnings.toString());
+        assertTrue(warnings.stream().anyMatch(w -> w.contains("NOT_A_MATERIAL")), warnings.toString());
+        assertTrue(warnings.stream().anyMatch(w -> w.contains("rows")), warnings.toString());
     }
 }

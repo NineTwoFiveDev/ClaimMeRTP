@@ -4,6 +4,7 @@ import dev.ninetwofive.claimmertp.claim.ClaimProviderHolder;
 import dev.ninetwofive.claimmertp.config.ConfigManager;
 import dev.ninetwofive.claimmertp.config.Messages;
 import dev.ninetwofive.claimmertp.economy.EconomyServices;
+import dev.ninetwofive.claimmertp.gui.BiomeSelectorGui;
 import dev.ninetwofive.claimmertp.hook.PlaceholderApiHook;
 import dev.ninetwofive.claimmertp.platform.ServerPlatform;
 import dev.ninetwofive.claimmertp.scheduler.TaskScheduler;
@@ -13,10 +14,15 @@ import dev.ninetwofive.claimmertp.search.LocationFinder;
 import dev.ninetwofive.claimmertp.search.RtpSearchService;
 import dev.ninetwofive.claimmertp.search.SearchQueue;
 import dev.ninetwofive.claimmertp.settings.RtpSettings;
+import dev.ninetwofive.claimmertp.sign.RtpSignListener;
 import dev.ninetwofive.claimmertp.teleport.CooldownManager;
 import dev.ninetwofive.claimmertp.teleport.CooldownStorage;
 import dev.ninetwofive.claimmertp.teleport.TeleportService;
 import dev.ninetwofive.claimmertp.teleport.WarmupManager;
+import dev.ninetwofive.claimmertp.util.Biomes;
+import dev.ninetwofive.claimmertp.zone.ZoneListener;
+import dev.ninetwofive.claimmertp.zone.ZoneManager;
+import dev.ninetwofive.claimmertp.zone.ZoneStorage;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -52,6 +58,8 @@ public final class ClaimMeRTPPlugin extends JavaPlugin {
     private CooldownStorage cooldownStorage;
     private WarmupManager warmups;
     private TeleportService teleports;
+    private BiomeSelectorGui biomeSelector;
+    private ZoneManager zones;
 
     @Override
     public void onEnable() {
@@ -78,6 +86,7 @@ public final class ClaimMeRTPPlugin extends JavaPlugin {
         hookIntegrations();
         startSearchEngine();
         startTeleportServices();
+        startInteractions();
         getLogger().info("Enabled on " + platform.displayName() + " (" + getServer().getVersion() + ").");
     }
 
@@ -87,6 +96,9 @@ public final class ClaimMeRTPPlugin extends JavaPlugin {
             teleports.shutdown();
         }
         saveCooldownsNow();
+        if (zones != null) {
+            zones.saveNow();
+        }
         if (search != null) {
             search.cache().stop();
             search.queue().clear();
@@ -101,6 +113,8 @@ public final class ClaimMeRTPPlugin extends JavaPlugin {
         finder = null;
         teleports = null;
         warmups = null;
+        biomeSelector = null;
+        zones = null;
     }
 
     /**
@@ -190,6 +204,26 @@ public final class ClaimMeRTPPlugin extends JavaPlugin {
     }
 
     /**
+     * Returns the biome selector GUI.
+     *
+     * @return the biome selector
+     * @throws IllegalStateException if the plugin is not enabled
+     */
+    public @NotNull BiomeSelectorGui biomeSelector() {
+        return requireEnabled(biomeSelector);
+    }
+
+    /**
+     * Returns the RTP zone manager.
+     *
+     * @return the zones
+     * @throws IllegalStateException if the plugin is not enabled
+     */
+    public @NotNull ZoneManager zones() {
+        return requireEnabled(zones);
+    }
+
+    /**
      * Returns the warmup manager, for move / damage listeners.
      *
      * @return the warmup manager
@@ -223,6 +257,25 @@ public final class ClaimMeRTPPlugin extends JavaPlugin {
         warmups = new WarmupManager(scheduler, messages, () -> settings().warmup());
         teleports = new TeleportService(scheduler, this::settings, messages, search, warmups, cooldowns,
                 () -> EconomyServices.detect(getServer()), getLogger());
+    }
+
+    private void startInteractions() {
+        PluginManager plugins = getServer().getPluginManager();
+        biomeSelector = new BiomeSelectorGui(getServer(), scheduler, this::settings, messages, teleports, Biomes::exists);
+        plugins.registerEvents(biomeSelector, this);
+        plugins.registerEvents(new RtpSignListener(this, scheduler, this::settings, messages, teleports, Biomes::exists),
+                this);
+
+        zones = new ZoneManager(new ZoneStorage(getDataFolder().toPath().resolve(ZoneStorage.FILE_NAME)), scheduler,
+                getLogger());
+        try {
+            zones.load(message -> getLogger().warning(message));
+        } catch (IOException error) {
+            getLogger().log(Level.WARNING, "Could not read " + ZoneStorage.FILE_NAME + "; starting with no zones", error);
+        }
+        plugins.registerEvents(new ZoneListener(getServer(), this::settings, messages, teleports, zones, Biomes::exists),
+                this);
+        getLogger().info("Loaded " + zones.zones().size() + " RTP zone(s).");
     }
 
     /** Runs on an async thread. */
