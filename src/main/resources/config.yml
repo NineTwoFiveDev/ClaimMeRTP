@@ -1,0 +1,257 @@
+# ──────────────────────────────────────────────────────────────────────
+#  ClaimMeRTP — main configuration
+#  Claim-safe, hazard-safe random teleport for Paper, Purpur and Folia.
+#
+#  Comments are preserved on update. New options are merged in
+#  automatically on startup / reload; never edit config-version.
+# ──────────────────────────────────────────────────────────────────────
+config-version: 1
+
+# Print extra diagnostics (search attempts, rejection reasons) to console.
+debug: false
+
+# ──────────────────────────────────────────────────────────────────────
+#  Worlds
+#  Each key is a world name. Worlds not listed here cannot be RTP'd into.
+# ──────────────────────────────────────────────────────────────────────
+worlds:
+  world:
+    enabled: true
+    # Center of the search area. Set use-world-spawn to false to use center-x / center-z.
+    use-world-spawn: true
+    center-x: 0
+    center-z: 0
+    # Distance from the center, in blocks. Players land between min and max.
+    min-radius: 500
+    max-radius: 5000
+    # SQUARE picks uniformly within a square ring; CIRCLE within a circular ring.
+    shape: CIRCLE
+    # Keep this many blocks away from the world border.
+    world-border-margin: 32
+    # Optional per-world overrides (leave at -1 to use the global value).
+    cooldown-seconds: -1
+    cost: -1.0
+  world_nether:
+    enabled: false
+    use-world-spawn: false
+    center-x: 0
+    center-z: 0
+    min-radius: 200
+    max-radius: 2000
+    shape: SQUARE
+    world-border-margin: 32
+    cooldown-seconds: -1
+    cost: -1.0
+    # Nether only: never land at or above this Y (keeps players off the bedrock roof).
+    max-y: 120
+
+# When /rtp is used from a world that is not enabled, send the player here instead.
+# Leave empty to deny the request.
+fallback-world: world
+
+# ──────────────────────────────────────────────────────────────────────
+#  Search engine
+#  The finder checks candidates in small batches spread over ticks, so a
+#  heavily claimed world never stalls the server.
+# ──────────────────────────────────────────────────────────────────────
+search:
+  # Candidates evaluated per batch before yielding back to the scheduler.
+  attempts-per-batch: 8
+  # Hard limit of candidates per request before giving up.
+  max-attempts: 120
+  # Delay between batches. Grows by backoff-multiplier after each empty batch.
+  initial-backoff-ticks: 1
+  backoff-multiplier: 1.5
+  max-backoff-ticks: 20
+  # Maximum concurrent searches server-wide. Extra requests are queued.
+  max-concurrent-searches: 6
+  # Maximum queued requests before new requests are rejected.
+  max-queue-size: 50
+  # Only inspect chunks that are already generated. Much faster on fresh worlds
+  # with pre-generation; set false to allow generating new terrain.
+  generated-chunks-only: false
+  # Pre-compute safe spots in the background so /rtp is near-instant.
+  location-cache:
+    enabled: true
+    # Safe locations kept ready per world.
+    size-per-world: 5
+    # Seconds between cache refill passes.
+    refill-interval-seconds: 30
+
+# ──────────────────────────────────────────────────────────────────────
+#  Safety
+# ──────────────────────────────────────────────────────────────────────
+safety:
+  # Reject candidates in ocean / river biomes.
+  avoid-water-biomes: true
+  # Entries are Material names or block tags prefixed with '#', e.g. '#minecraft:leaves'.
+  # Reject if the landing block or anything within hazard-radius is one of these.
+  hazard-radius: 1
+  unsafe-blocks:
+    - LAVA
+    - FIRE
+    - SOUL_FIRE
+    - MAGMA_BLOCK
+    - CAMPFIRE
+    - SOUL_CAMPFIRE
+    - CACTUS
+    - SWEET_BERRY_BUSH
+    - POWDER_SNOW
+    - POINTED_DRIPSTONE
+    - WITHER_ROSE
+    - COBWEB
+  # Blocks the player may never stand on (in addition to unsafe-blocks).
+  unsafe-ground:
+    - WATER
+    - BUBBLE_COLUMN
+    - SCAFFOLDING
+    - '#minecraft:leaves'
+  # Require this many air blocks above the feet (2 = room to stand).
+  required-headroom: 2
+  # Reject spots with a solid ceiling within this many blocks above the head (cave / overhang check).
+  # Set to 0 to disable. Ignored in worlds with a natural ceiling (Nether).
+  open-sky-check-height: 0
+  # Minimum and maximum landing Y. Use -1 for the world's own limits.
+  min-y: -1
+  max-y: -1
+  # Biomes that are never selected (namespaced keys or plain names).
+  blacklisted-biomes:
+    - minecraft:deep_dark
+    - minecraft:the_void
+
+# ──────────────────────────────────────────────────────────────────────
+#  ClaimMe integration
+# ──────────────────────────────────────────────────────────────────────
+claimme:
+  # Disable to ignore claims entirely (not recommended).
+  enabled: true
+  # Chunks of empty space required around any claim. 0 = only avoid claimed chunks.
+  buffer-chunks: 2
+  # Also avoid the player's own claims (otherwise their own land counts as safe).
+  avoid-own-claims: false
+  # Bias candidates toward the unclaimed frontier just outside settled areas.
+  frontier-nudge:
+    enabled: false
+    # Percentage of candidates that are nudged instead of fully random.
+    weight-percent: 40
+    # Extra chunks past the buffer edge to place nudged candidates.
+    distance-chunks: 4
+
+# ──────────────────────────────────────────────────────────────────────
+#  Warmup and cooldown
+# ──────────────────────────────────────────────────────────────────────
+warmup:
+  enabled: true
+  seconds: 5
+  cancel-on-move: true
+  # Blocks a player may drift before the warmup is cancelled.
+  move-tolerance: 0.5
+  cancel-on-damage: true
+  # Show a boss bar counting down the warmup.
+  boss-bar: true
+  # Show an action bar countdown.
+  action-bar: true
+
+cooldown:
+  enabled: true
+  seconds: 300
+  # Start the cooldown only after a successful teleport (failed searches don't count).
+  only-on-success: true
+  # Keep cooldowns across restarts.
+  persist: true
+  # Permission-based cooldowns: claimmertp.cooldown.<key> uses the seconds value.
+  # The lowest matching value wins.
+  groups:
+    vip: 120
+    mvp: 30
+
+# ──────────────────────────────────────────────────────────────────────
+#  Economy (requires Vault and an economy plugin)
+# ──────────────────────────────────────────────────────────────────────
+economy:
+  enabled: false
+  cost: 100.0
+  # Refund when the search fails or the warmup is cancelled.
+  refund-on-failure: true
+  # Charge when the request starts (true) or after the teleport succeeds (false).
+  charge-upfront: true
+
+# ──────────────────────────────────────────────────────────────────────
+#  Teleport
+# ──────────────────────────────────────────────────────────────────────
+teleport:
+  # Seconds of damage immunity after landing.
+  invulnerability-seconds: 3
+  # Keep the player's velocity at zero and reset fall distance on arrival.
+  reset-fall-distance: true
+  # Load the target chunk and its neighbours (radius) before teleporting.
+  preload-radius: 1
+  sound:
+    enabled: true
+    key: minecraft:entity.enderman.teleport
+    volume: 1.0
+    pitch: 1.0
+  title:
+    enabled: true
+    fade-in-ms: 250
+    stay-ms: 1500
+    fade-out-ms: 500
+
+# ──────────────────────────────────────────────────────────────────────
+#  Biome selector
+# ──────────────────────────────────────────────────────────────────────
+biome-selector:
+  enabled: true
+  # Search attempts used for biome-targeted requests (they are harder to satisfy).
+  max-attempts: 250
+  # Rows of the selector GUI (1-6).
+  rows: 3
+  # Biomes offered in the GUI, with an icon material.
+  biomes:
+    minecraft:plains: GRASS_BLOCK
+    minecraft:forest: OAK_SAPLING
+    minecraft:birch_forest: BIRCH_SAPLING
+    minecraft:taiga: SPRUCE_SAPLING
+    minecraft:desert: SAND
+    minecraft:savanna: ACACIA_SAPLING
+    minecraft:jungle: JUNGLE_SAPLING
+    minecraft:snowy_plains: SNOW_BLOCK
+    minecraft:cherry_grove: CHERRY_SAPLING
+    minecraft:badlands: TERRACOTTA
+    minecraft:mushroom_fields: RED_MUSHROOM_BLOCK
+    minecraft:swamp: LILY_PAD
+
+# ──────────────────────────────────────────────────────────────────────
+#  Signs and zones
+# ──────────────────────────────────────────────────────────────────────
+signs:
+  enabled: true
+  # First line typed by an admin to create an RTP sign (case-insensitive).
+  create-tag: '[rtp]'
+  # Lines shown on a created sign. <world> and <biome> are replaced.
+  lines:
+    - '<dark_aqua><bold>[RTP]'
+    - '<gray><world>'
+    - '<gray><biome>'
+    - '<green>Click to teleport'
+  # Whether sign teleports use the normal warmup / cooldown / cost.
+  apply-warmup: true
+  apply-cooldown: true
+  apply-cost: true
+
+zones:
+  enabled: true
+  # Seconds between zone entry checks for the same player.
+  trigger-cooldown-seconds: 3
+  apply-warmup: false
+  apply-cooldown: true
+  apply-cost: true
+
+# ──────────────────────────────────────────────────────────────────────
+#  PlaceholderAPI
+# ──────────────────────────────────────────────────────────────────────
+placeholderapi:
+  # Register %claimmertp_...% placeholders (cooldown, cost, status).
+  register-expansion: true
+  # Parse PlaceholderAPI placeholders inside messages.yml.
+  parse-in-messages: true

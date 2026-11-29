@@ -1,0 +1,85 @@
+name: ClaimMeRTP
+version: '${version}'
+main: dev.ninetwofive.claimmertp.ClaimMeRTPPlugin
+api-version: '1.21'
+folia-supported: true
+load: POSTWORLD
+prefix: ClaimMeRTP
+authors: [NineTwoFiveDev]
+description: Claim-safe, hazard-safe random teleport for ClaimMe servers. Paper, Purpur and Folia.
+website: https://github.com/NineTwoFiveDev/ClaimMeRTP
+softdepend:
+  - ClaimMe
+  - Vault
+  - PlaceholderAPI
+
+commands:
+  rtp:
+    description: Randomly teleport to a safe, unclaimed location.
+    usage: /<command> [world] [biome]
+    aliases: [wild, randomtp]
+    permission: claimmertp.use
+  claimrtpadmin:
+    description: Administrative commands for ClaimMeRTP.
+    usage: /<command> <reload|send|sign|zone|debug>
+    aliases: [crtpa]
+    permission: claimmertp.admin
+
+permissions:
+  claimmertp.use:
+    description: Use /rtp in the current world.
+    default: true
+  claimmertp.world.*:
+    description: Use /rtp targeting any enabled world (claimmertp.world.<name> per world).
+    default: op
+  claimmertp.biome:
+    description: Choose a target biome via argument or the biome selector GUI.
+    default: op
+  claimmertp.sign.use:
+    description: Use RTP signs and RTP zones.
+    default: true
+  claimmertp.bypass.cooldown:
+    description: Skip the RTP cooldown.
+    default: op
+  claimmertp.bypass.warmup:
+    description: Skip the RTP warmup.
+    default: op
+  claimmertp.bypass.cost:
+    description: Skip the Vault RTP cost.
+    default: op
+  claimmertp.admin:
+    description: Access /claimrtpadmin.
+    default: op
+    children:
+      claimmertp.admin.reload: true
+      claimmertp.admin.send: true
+      claimmertp.admin.sign: true
+      claimmertp.admin.zone: true
+      claimmertp.admin.debug: true
+  claimmertp.admin.reload:
+    description: Reload config.yml and messages.yml.
+    default: op
+  claimmertp.admin.send:
+    description: Randomly teleport another player.
+    default: op
+  claimmertp.admin.sign:
+    description: Create and remove RTP signs.
+    default: op
+  claimmertp.admin.zone:
+    description: Create and remove RTP zones.
+    default: op
+  claimmertp.admin.debug:
+    description: View search diagnostics.
+    default: op
+  claimmertp.*:
+    description: All ClaimMeRTP permissions.
+    default: op
+    children:
+      claimmertp.use: true
+      claimmertp.world.*: true
+      claimmertp.biome: true
+      claimmertp.sign.use: true
+      claimmertp.bypass.cooldown: true
+      claimmertp.bypass.warmup: true
+      claimmertp.bypass.cost: true
+      claimmertp.admin: true

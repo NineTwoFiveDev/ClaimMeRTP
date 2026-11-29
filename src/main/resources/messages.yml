@@ -1,0 +1,89 @@
+# ──────────────────────────────────────────────────────────────────────
+#  ClaimMeRTP — messages
+#  Format: MiniMessage  https://docs.advntr.dev/minimessage/format.html
+#  Legacy '&' colour codes are not supported.
+#
+#  <prefix> inserts the prefix below into any message.
+#  Set a message to '' to disable it.
+# ──────────────────────────────────────────────────────────────────────
+messages-version: 1
+
+prefix: '<gradient:#3ec1d3:#2d7dd2><bold>ClaimMeRTP</bold></gradient> <dark_gray>»</dark_gray> '
+
+general:
+  no-permission: '<prefix><red>You don''t have permission to do that.'
+  players-only: '<prefix><red>Only players can use this command.'
+  player-not-found: '<prefix><red>Player <white><player></white> is not online.'
+  unknown-subcommand: '<prefix><red>Unknown subcommand. <gray>Try <white>/<label> help</white>.'
+  reloaded: '<prefix><green>Configuration reloaded in <white><time>ms</white>.'
+  reload-failed: '<prefix><red>Reload failed: <white><error></white>. Check the console.'
+
+rtp:
+  searching: '<prefix><gray>Searching for a safe, unclaimed spot<dark_gray>…'
+  queued: '<prefix><gray>The server is busy. You are <white>#<position></white> in the RTP queue.'
+  queue-full: '<prefix><red>Too many players are searching right now. Try again in a moment.'
+  already-searching: '<prefix><red>You already have an RTP in progress.'
+  success: '<prefix><green>Teleported to <white><x></white>, <white><y></white>, <white><z></white> in <white><world></white>.'
+  failed: '<prefix><red>Couldn''t find a safe spot after <white><attempts></white> tries. Please try again.'
+  world-disabled: '<prefix><red>Random teleport is disabled in <white><world></white>.'
+  world-not-found: '<prefix><red>World <white><world></white> doesn''t exist.'
+  no-world-permission: '<prefix><red>You can''t random teleport into <white><world></white>.'
+  teleport-failed: '<prefix><red>The teleport was interrupted. You were not charged.'
+  title: '<gradient:#3ec1d3:#2d7dd2><bold>Whoosh!</bold></gradient>'
+  subtitle: '<gray><x>, <z> · <biome>'
+
+warmup:
+  started: '<prefix><gray>Teleporting in <white><seconds>s</white>. Don''t move or take damage.'
+  action-bar: '<gray>Teleporting in <white><seconds>s</white>'
+  boss-bar: '<aqua>Random teleport in <white><seconds>s</white>'
+  cancelled-move: '<prefix><red>Teleport cancelled because you moved.'
+  cancelled-damage: '<prefix><red>Teleport cancelled because you took damage.'
+  cancelled-quit: ''
+
+cooldown:
+  active: '<prefix><red>You can RTP again in <white><time></white>.'
+  # Units used to build <time>.
+  format:
+    hours: '<value>h'
+    minutes: '<value>m'
+    seconds: '<value>s'
+    separator: ' '
+
+economy:
+  charged: '<prefix><gray>Charged <white><amount></white> for this teleport.'
+  refunded: '<prefix><gray>Refunded <white><amount></white>.'
+  insufficient-funds: '<prefix><red>You need <white><amount></white> to RTP. You have <white><balance></white>.'
+  unavailable: '<prefix><red>The RTP economy is unavailable right now.'
+
+biome:
+  gui-title: '<dark_aqua>Choose a biome'
+  item-name: '<aqua><biome>'
+  item-lore:
+    - '<gray>Click to teleport to a random'
+    - '<gray><biome> location.'
+  invalid: '<prefix><red>Unknown biome <white><biome></white>.'
+  not-allowed: '<prefix><red>You can''t target <white><biome></white>.'
+  disabled: '<prefix><red>Biome selection is disabled.'
+  no-permission: '<prefix><red>You don''t have permission to choose a biome.'
+
+sign:
+  created: '<prefix><green>RTP sign created for <white><world></white>.'
+  removed: '<prefix><gray>RTP sign removed.'
+  invalid-world: '<prefix><red>Sign world <white><world></white> isn''t enabled for RTP.'
+
+zone:
+  created: '<prefix><green>RTP zone <white><zone></white> created.'
+  removed: '<prefix><gray>RTP zone <white><zone></white> removed.'
+  exists: '<prefix><red>An RTP zone named <white><zone></white> already exists.'
+  not-found: '<prefix><red>No RTP zone named <white><zone></white>.'
+  selection-incomplete: '<prefix><red>Set both corners first.'
+  entered: '<prefix><gray>You stepped into an RTP zone.'
+
+admin:
+  help:
+    - '<dark_aqua><bold>ClaimMeRTP</bold> <gray>admin commands'
+    - '<white>/<label> reload</white> <dark_gray>-</dark_gray> <gray>reload config and messages'
+    - '<white>/<label> send <player> [world]</white> <dark_gray>-</dark_gray> <gray>RTP another player'
+    - '<white>/<label> zone <create|remove|list> [name]</white> <dark_gray>-</dark_gray> <gray>manage RTP zones'
+    - '<white>/<label> debug</white> <dark_gray>-</dark_gray> <gray>search diagnostics'
+  sent: '<prefix><green>Sending <white><player></white> to a random location.'
