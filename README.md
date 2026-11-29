@@ -1,7 +1,7 @@
 # ClaimMeRTP
 
 Claim-safe, hazard-safe random teleport for [ClaimMe](https://github.com/NineTwoFiveDev) servers.
-Runs on **Paper**, **Purpur** and **Folia** (Minecraft 1.21.x, Java 21).
+Runs on **Paper**, **Purpur** and **Folia** (Minecraft 1.21.4 and newer, matching ClaimMe; Java 21).
 
 ## Building
 

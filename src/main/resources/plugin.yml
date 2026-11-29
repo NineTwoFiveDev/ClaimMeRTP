@@ -1,7 +1,7 @@
 name: ClaimMeRTP
 version: '${version}'
 main: dev.ninetwofive.claimmertp.ClaimMeRTPPlugin
-api-version: '1.21'
+api-version: '1.21.4'
 folia-supported: true
 load: POSTWORLD
 prefix: ClaimMeRTP
