@@ -267,6 +267,45 @@ public interface TaskScheduler {
     }
 
     /**
+     * Computes a value on the global context. If the caller is already on the global thread, the
+     * supplier runs immediately.
+     *
+     * @param supplier the computation
+     * @param <T>      the result type
+     * @return a future completed on the global thread, or exceptionally if the supplier throws
+     */
+    default <T> @NotNull CompletableFuture<T> supplyGlobal(@NotNull Supplier<T> supplier) {
+        if (isGlobalThread()) {
+            return completeNow(supplier);
+        }
+        CompletableFuture<T> future = new CompletableFuture<>();
+        runGlobal(() -> completeFrom(future, supplier));
+        return future;
+    }
+
+    /**
+     * Computes a value on the region owning a chunk. If the caller already owns that region, the
+     * supplier runs immediately.
+     *
+     * @param world    the world
+     * @param chunkX   chunk X
+     * @param chunkZ   chunk Z
+     * @param supplier the computation
+     * @param <T>      the result type
+     * @return a future completed on the region thread, or exceptionally if the supplier throws
+     */
+    default <T> @NotNull CompletableFuture<T> supplyAtChunk(@NotNull World world, int chunkX, int chunkZ,
+                                                            @NotNull Supplier<T> supplier) {
+        Location center = new Location(world, (chunkX << 4) + 8, world.getMinHeight(), (chunkZ << 4) + 8);
+        if (isOwnedByCurrentRegion(center)) {
+            return completeNow(supplier);
+        }
+        CompletableFuture<T> future = new CompletableFuture<>();
+        runAtChunk(world, chunkX, chunkZ, () -> completeFrom(future, supplier));
+        return future;
+    }
+
+    /**
      * Computes a value off the server thread(s).
      *
      * @param supplier the computation; must not access world state

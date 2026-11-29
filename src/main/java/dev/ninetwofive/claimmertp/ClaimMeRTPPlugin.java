@@ -1,13 +1,23 @@
 package dev.ninetwofive.claimmertp;
 
+import dev.ninetwofive.claimmertp.claim.ClaimProviderHolder;
 import dev.ninetwofive.claimmertp.config.ConfigManager;
 import dev.ninetwofive.claimmertp.config.Messages;
 import dev.ninetwofive.claimmertp.hook.PlaceholderApiHook;
 import dev.ninetwofive.claimmertp.platform.ServerPlatform;
 import dev.ninetwofive.claimmertp.scheduler.TaskScheduler;
 import dev.ninetwofive.claimmertp.scheduler.TaskSchedulers;
+import dev.ninetwofive.claimmertp.search.LocationCache;
+import dev.ninetwofive.claimmertp.search.LocationFinder;
+import dev.ninetwofive.claimmertp.search.RtpSearchService;
+import dev.ninetwofive.claimmertp.search.SearchQueue;
+import dev.ninetwofive.claimmertp.settings.RtpSettings;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.logging.Level;
+import org.bukkit.Material;
+import org.bukkit.Tag;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
@@ -21,15 +31,17 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class ClaimMeRTPPlugin extends JavaPlugin {
 
-    /** Soft-dependency plugin names, as declared in {@code plugin.yml}. */
-    public static final String CLAIMME = "ClaimMe";
-    /** Vault plugin name. */
+    /** Vault plugin name, as declared in {@code plugin.yml}. */
     public static final String VAULT = "Vault";
 
     private ServerPlatform platform;
     private TaskScheduler scheduler;
     private ConfigManager configs;
     private Messages messages;
+    private volatile RtpSettings settings;
+    private ClaimProviderHolder claims;
+    private LocationFinder finder;
+    private RtpSearchService search;
 
     @Override
     public void onEnable() {
@@ -46,6 +58,7 @@ public final class ClaimMeRTPPlugin extends JavaPlugin {
 
         try {
             configs.reload();
+            settings = parseSettings();
         } catch (IOException | RuntimeException error) {
             getLogger().log(Level.SEVERE, "Could not load config.yml / messages.yml. Disabling ClaimMeRTP.", error);
             getServer().getPluginManager().disablePlugin(this);
@@ -53,14 +66,24 @@ public final class ClaimMeRTPPlugin extends JavaPlugin {
         }
 
         hookIntegrations();
+        startSearchEngine();
         getLogger().info("Enabled on " + platform.displayName() + " (" + getServer().getVersion() + ").");
     }
 
     @Override
     public void onDisable() {
+        if (search != null) {
+            search.cache().stop();
+            search.queue().clear();
+        }
+        if (finder != null) {
+            finder.shutdown();
+        }
         if (scheduler != null) {
             scheduler.cancelAll();
         }
+        search = null;
+        finder = null;
     }
 
     /**
@@ -70,7 +93,33 @@ public final class ClaimMeRTPPlugin extends JavaPlugin {
      */
     public void reloadConfiguration() throws IOException {
         configs.reload();
+        RtpSettings parsed = parseSettings();
+        settings = parsed;
         messages.onReload();
+        if (search != null) {
+            search.cache().clear();
+            search.cache().start();
+        }
+    }
+
+    /**
+     * Returns the current parsed settings snapshot. A reload replaces it atomically.
+     *
+     * @return the settings
+     * @throws IllegalStateException if the plugin is not enabled
+     */
+    public @NotNull RtpSettings settings() {
+        return requireEnabled(settings);
+    }
+
+    /**
+     * Returns the location search service (cache, queue and finder).
+     *
+     * @return the search service
+     * @throws IllegalStateException if the plugin is not enabled
+     */
+    public @NotNull RtpSearchService search() {
+        return requireEnabled(search);
     }
 
     /**
@@ -113,6 +162,27 @@ public final class ClaimMeRTPPlugin extends JavaPlugin {
         return requireEnabled(platform);
     }
 
+    private @NotNull RtpSettings parseSettings() {
+        List<String> warnings = new ArrayList<>();
+        RtpSettings parsed = RtpSettings.parse(configs.config(),
+                key -> getServer().getTag(Tag.REGISTRY_BLOCKS, key, Material.class), warnings::add);
+        for (String warning : warnings) {
+            getLogger().warning("config.yml: " + warning);
+        }
+        return parsed;
+    }
+
+    private void startSearchEngine() {
+        claims = new ClaimProviderHolder(this);
+        getServer().getPluginManager().registerEvents(claims, this);
+        finder = new LocationFinder(getServer(), scheduler, this::settings, claims, getLogger());
+        SearchQueue queue = new SearchQueue(finder, () -> settings().search());
+        LocationCache cache = new LocationCache(getServer(), scheduler, this::settings, claims, queue);
+        search = new RtpSearchService(finder, queue, cache);
+        cache.start();
+        getLogger().info("Claim provider: " + claims.name() + (claims.isActive() ? "" : " (claim avoidance off)") + ".");
+    }
+
     private void hookIntegrations() {
         PluginManager plugins = getServer().getPluginManager();
 
@@ -122,7 +192,6 @@ public final class ClaimMeRTPPlugin extends JavaPlugin {
             getLogger().info("Hooked into PlaceholderAPI.");
         }
 
-        logSoftDependency(plugins, CLAIMME, "claim avoidance is disabled until ClaimMe is installed");
         logSoftDependency(plugins, VAULT, "RTP costs are disabled");
     }
 

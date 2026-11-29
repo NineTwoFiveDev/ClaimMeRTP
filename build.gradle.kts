@@ -27,6 +27,11 @@ dependencies {
 
     // Shaded + relocated.
     implementation("dev.dejvokep:boosted-yaml:1.3.8")
+
+    testImplementation("io.papermc.paper:paper-api:$minecraftVersion-R0.1-SNAPSHOT")
+    testImplementation(platform("org.junit:junit-bom:5.13.4"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 tasks {
@@ -34,6 +39,10 @@ tasks {
         options.encoding = "UTF-8"
         options.release.set(21)
         options.compilerArgs.addAll(listOf("-Xlint:all", "-Xlint:-processing", "-Xlint:-serial", "-parameters"))
+    }
+
+    test {
+        useJUnitPlatform()
     }
 
     processResources {

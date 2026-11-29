@@ -86,6 +86,7 @@ safety:
   avoid-water-biomes: true
   # Entries are Material names or block tags prefixed with '#', e.g. '#minecraft:leaves'.
   # Reject if the landing block or anything within hazard-radius is one of these.
+  # Blocks checked horizontally around the feet and head (0-7).
   hazard-radius: 1
   unsafe-blocks:
     - LAVA
@@ -108,12 +109,14 @@ safety:
     - '#minecraft:leaves'
   # Require this many air blocks above the feet (2 = room to stand).
   required-headroom: 2
-  # Reject spots with a solid ceiling within this many blocks above the head (cave / overhang check).
-  # Set to 0 to disable. Ignored in worlds with a natural ceiling (Nether).
-  open-sky-check-height: 0
-  # Minimum and maximum landing Y. Use -1 for the world's own limits.
-  min-y: -1
-  max-y: -1
+  # Overworld-style worlds always land on the highest block, under open sky.
+  # In worlds with a ceiling (the Nether) or a per-world max-y, the finder scans down for a
+  # pocket instead; require this many extra open blocks above the head so players don't land
+  # in cramped tunnels. 0 = just the headroom above.
+  ceiling-world-clearance: 2
+  # Lowest and highest Y a player may land at (feet position). 'auto' uses the world's limits.
+  min-y: auto
+  max-y: auto
   # Biomes that are never selected (namespaced keys or plain names).
   blacklisted-biomes:
     - minecraft:deep_dark
@@ -126,15 +129,17 @@ claimme:
   # Disable to ignore claims entirely (not recommended).
   enabled: true
   # Chunks of empty space required around any claim. 0 = only avoid claimed chunks.
+  # Maximum 32 (larger values are capped).
   buffer-chunks: 2
   # Also avoid the player's own claims (otherwise their own land counts as safe).
   avoid-own-claims: false
   # Bias candidates toward the unclaimed frontier just outside settled areas.
   frontier-nudge:
     enabled: false
-    # Percentage of candidates that are nudged instead of fully random.
+    # When a random candidate lands in or next to a claim, this percentage of the time it is
+    # moved outward, away from the nearby claims, to the first clear chunk instead of discarded.
     weight-percent: 40
-    # Extra chunks past the buffer edge to place nudged candidates.
+    # Extra chunks past that first clear chunk, so players land a little further from neighbours.
     distance-chunks: 4
 
 # ──────────────────────────────────────────────────────────────────────
