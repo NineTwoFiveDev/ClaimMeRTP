@@ -166,6 +166,38 @@ public final class Messages {
     }
 
     /**
+     * Formats a duration with the units under {@code cooldown.format}, for example {@code 4m 05s}
+     * becomes {@code 4m 5s}. Zero units are left out; anything under a second shows as {@code 1s}.
+     *
+     * @param duration the duration
+     * @return MiniMessage text, suitable for {@code Placeholder.parsed}
+     */
+    public @NotNull String formatDuration(@NotNull java.time.Duration duration) {
+        YamlDocument doc = configs.messages();
+        long total = Math.max(1L, (duration.toMillis() + 999L) / 1000L);
+        long hours = total / 3600;
+        long minutes = total % 3600 / 60;
+        long seconds = total % 60;
+        String separator = doc.getString("cooldown.format.separator", " ");
+        List<String> parts = new ArrayList<>(3);
+        if (hours > 0) {
+            parts.add(unit(doc, "hours", "<value>h", hours));
+        }
+        if (minutes > 0) {
+            parts.add(unit(doc, "minutes", "<value>m", minutes));
+        }
+        if (seconds > 0) {
+            parts.add(unit(doc, "seconds", "<value>s", seconds));
+        }
+        return String.join(separator == null ? " " : separator, parts);
+    }
+
+    private static @NotNull String unit(@NotNull YamlDocument doc, @NotNull String key, @NotNull String def, long value) {
+        String pattern = doc.getString("cooldown.format." + key, def);
+        return (pattern == null ? def : pattern).replace("<value>", Long.toString(value));
+    }
+
+    /**
      * Returns the shared MiniMessage instance.
      *
      * @return the MiniMessage parser

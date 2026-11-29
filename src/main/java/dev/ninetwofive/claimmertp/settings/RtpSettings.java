@@ -35,10 +35,16 @@ import org.jetbrains.annotations.Nullable;
  * @param search         search pacing
  * @param safety         terrain rules
  * @param claims         ClaimMe rules
+ * @param warmup         warmup rules
+ * @param cooldown       cooldown rules
+ * @param economy        cost rules
+ * @param teleport       arrival effects
  */
 public record RtpSettings(boolean debug, @NotNull Map<String, WorldSettings> worlds,
                           @NotNull Optional<String> fallbackWorld, @NotNull SearchSettings search,
-                          @NotNull SafetySettings safety, @NotNull ClaimSettings claims) {
+                          @NotNull SafetySettings safety, @NotNull ClaimSettings claims,
+                          @NotNull WarmupSettings warmup, @NotNull CooldownSettings cooldown,
+                          @NotNull EconomySettings economy, @NotNull TeleportSettings teleport) {
 
     /**
      * Copies the world map.
@@ -49,6 +55,10 @@ public record RtpSettings(boolean debug, @NotNull Map<String, WorldSettings> wor
         Objects.requireNonNull(search, "search");
         Objects.requireNonNull(safety, "safety");
         Objects.requireNonNull(claims, "claims");
+        Objects.requireNonNull(warmup, "warmup");
+        Objects.requireNonNull(cooldown, "cooldown");
+        Objects.requireNonNull(economy, "economy");
+        Objects.requireNonNull(teleport, "teleport");
     }
 
     /**
@@ -88,7 +98,8 @@ public record RtpSettings(boolean debug, @NotNull Map<String, WorldSettings> wor
         Optional<String> fallbackWorld = fallback == null || fallback.isBlank()
                 ? Optional.empty() : Optional.of(fallback.trim());
         return new RtpSettings(root.getBoolean("debug", false), worlds, fallbackWorld,
-                parser.search(root), parser.safety(root, tagResolver), parser.claims(root));
+                parser.search(root), parser.safety(root, tagResolver), parser.claims(root),
+                parser.warmup(root), parser.cooldown(root), parser.economy(root), parser.teleport(root));
     }
 
     /** Reads sections with defaults, clamping and reporting bad values. */
@@ -203,6 +214,77 @@ public record RtpSettings(boolean debug, @NotNull Map<String, WorldSettings> wor
                     root.getBoolean(p + "frontier-nudge.enabled", false),
                     intBetween(root, p + "frontier-nudge.weight-percent", 40, 0, 100),
                     intBetween(root, p + "frontier-nudge.distance-chunks", 4, 0, ClaimSettings.MAX_BUFFER_CHUNKS));
+        }
+
+        @NotNull WarmupSettings warmup(@NotNull Section root) {
+            String p = "warmup.";
+            return new WarmupSettings(root.getBoolean(p + "enabled", true),
+                    intBetween(root, p + "seconds", 5, 0, 300),
+                    root.getBoolean(p + "cancel-on-move", true),
+                    doubleBetween(root, p + "move-tolerance", 0.5, 0.0, 16.0),
+                    root.getBoolean(p + "cancel-on-damage", true),
+                    root.getBoolean(p + "boss-bar", true),
+                    root.getBoolean(p + "action-bar", true));
+        }
+
+        @NotNull CooldownSettings cooldown(@NotNull Section root) {
+            String p = "cooldown.";
+            Map<String, Integer> groups = new LinkedHashMap<>();
+            Section section = root.getSection(p + "groups");
+            if (section != null) {
+                for (Object key : section.getKeys()) {
+                    String name = String.valueOf(key).toLowerCase(Locale.ROOT);
+                    Object value = section.get(Route.from(key));
+                    if (value instanceof Number number && number.intValue() >= 0) {
+                        groups.put(name, number.intValue());
+                    } else {
+                        warnings.accept(p + "groups." + key + " must be a whole number of seconds; skipped");
+                    }
+                }
+            }
+            return new CooldownSettings(root.getBoolean(p + "enabled", true),
+                    intBetween(root, p + "seconds", 300, 0, 31_536_000),
+                    root.getBoolean(p + "only-on-success", true),
+                    root.getBoolean(p + "persist", true), groups);
+        }
+
+        @NotNull EconomySettings economy(@NotNull Section root) {
+            String p = "economy.";
+            return new EconomySettings(root.getBoolean(p + "enabled", false),
+                    doubleBetween(root, p + "cost", 100.0, 0.0, Double.MAX_VALUE),
+                    root.getBoolean(p + "refund-on-failure", true),
+                    root.getBoolean(p + "charge-upfront", true));
+        }
+
+        @NotNull TeleportSettings teleport(@NotNull Section root) {
+            String p = "teleport.";
+            String rawSound = root.getString(p + "sound.key", "minecraft:entity.enderman.teleport");
+            NamespacedKey sound = rawSound == null ? null : NamespacedKey.fromString(rawSound.trim().toLowerCase(Locale.ROOT));
+            if (sound == null) {
+                warnings.accept(p + "sound.key '" + rawSound + "' is not a valid key; using the enderman sound");
+                sound = NamespacedKey.minecraft("entity.enderman.teleport");
+            }
+            return new TeleportSettings(intBetween(root, p + "invulnerability-seconds", 3, 0, 60),
+                    root.getBoolean(p + "reset-fall-distance", true),
+                    intBetween(root, p + "preload-radius", 1, 0, 3),
+                    root.getBoolean(p + "sound.enabled", true), sound,
+                    (float) doubleBetween(root, p + "sound.volume", 1.0, 0.0, 10.0),
+                    (float) doubleBetween(root, p + "sound.pitch", 1.0, 0.5, 2.0),
+                    root.getBoolean(p + "title.enabled", true),
+                    intBetween(root, p + "title.fade-in-ms", 250, 0, 10_000),
+                    intBetween(root, p + "title.stay-ms", 1500, 0, 30_000),
+                    intBetween(root, p + "title.fade-out-ms", 500, 0, 10_000));
+        }
+
+        private double doubleBetween(@NotNull Section section, @NotNull String route, double def, double min,
+                                     double max) {
+            double value = section.getDouble(route, def);
+            if (Double.isNaN(value) || value < min || value > max) {
+                double clamped = Double.isNaN(value) ? def : Math.clamp(value, min, max);
+                warnings.accept(route + " must be between " + min + " and " + max + "; using " + clamped);
+                return clamped;
+            }
+            return value;
         }
 
         private @NotNull OptionalInt autoOrInt(@NotNull Section section, @NotNull String route) {

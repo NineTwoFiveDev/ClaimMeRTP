@@ -47,7 +47,18 @@ hands the request to `SearchQueue` (limits concurrent searches and queues the re
 
 Only step 3 runs on a region thread, so a heavily claimed world makes searches slower, never ticks.
 
-`./gradlew test` covers settings parsing, candidate sampling, claim buffers and nudging, and the queue.
+## What one /rtp does (Phase 3)
+
+`TeleportService#request(player, options)` checks the world, an RTP already in progress, the cooldown
+and the cost on the player's thread, charges upfront if configured, then starts the search **and** the
+warmup together, so search time hides behind the countdown. When both finish it charges (if not upfront),
+preloads neighbouring chunks, teleports with `teleportAsync`, resets fall damage, starts arrival
+protection, plays the sound/title/message and starts the cooldown. Any failure refunds as configured.
+Phase 5 adds the listeners that call `WarmupManager#handleMove` / `#handleDamage`,
+`TeleportService#isProtected` and `TeleportService#cancel` on quit.
+
+`./gradlew test` covers settings parsing, candidate sampling, claim buffers and nudging, the queue,
+cooldown rules and persistence.
 The terrain validator needs a live server, so try it with `./gradlew runServer` or `runFolia`.
 
 ## Project layout
@@ -87,8 +98,7 @@ ClaimMeRTP/
         │   └── BlockMatcher.java            ✓ materials + #tags
         ├── hook/
         │   ├── PlaceholderApiHook.java      ✓ message placeholder expansion
-        │   ├── PlaceholderExpansion.java      Phase 5  %claimmertp_*% placeholders
-        │   └── VaultHook.java                 Phase 3
+        │   └── PlaceholderExpansion.java      Phase 5  %claimmertp_*% placeholders
         ├── claim/                           ✓ Phase 2
         │   ├── ClaimProvider.java           ✓ claim lookup abstraction
         │   ├── ClaimMeClaimProvider.java    ✓ ClaimMe public API adapter (only class touching ClaimMe)
@@ -109,12 +119,18 @@ ClaimMeRTP/
         │   ├── SafetyValidator.java         ✓ ground / headroom / hazards / ceilings / biomes
         │   ├── SafetyVerdict.java           ✓
         │   └── RejectionReason.java         ✓
-        ├── teleport/
-        │   ├── WarmupManager.java             Phase 3
-        │   ├── CooldownManager.java           Phase 3
-        │   ├── CooldownStorage.java           Phase 3  persisted cooldowns
-        │   ├── EconomyService.java            Phase 3  charge / refund
-        │   └── TeleportService.java           Phase 3  orchestrates a full RTP
+        ├── teleport/                        ✓ Phase 3
+        │   ├── TeleportService.java         ✓ checks → cost → search + warmup → teleport → arrival → cooldown
+        │   ├── WarmupManager.java           ✓ entity-scheduler countdown, boss bar, action bar, move/damage hooks
+        │   ├── CooldownManager.java         ✓ per-world and permission-group cooldowns
+        │   ├── CooldownStorage.java         ✓ atomic cooldowns.properties persistence
+        │   └── RtpOptions.java, RtpOutcome.java, WarmupCancelReason.java  ✓
+        ├── economy/                         ✓ Phase 3
+        │   ├── EconomyService.java          ✓ charge / refund abstraction
+        │   ├── VaultEconomy.java            ✓ Vault adapter (only class touching Vault)
+        │   ├── EconomyServices.java, NoEconomy.java  ✓
+        ├── util/
+        │   └── Text.java                    ✓ biome display names
         ├── gui/
         │   └── BiomeSelectorGui.java          Phase 4
         ├── sign/

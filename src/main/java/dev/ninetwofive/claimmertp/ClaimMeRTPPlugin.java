@@ -3,6 +3,7 @@ package dev.ninetwofive.claimmertp;
 import dev.ninetwofive.claimmertp.claim.ClaimProviderHolder;
 import dev.ninetwofive.claimmertp.config.ConfigManager;
 import dev.ninetwofive.claimmertp.config.Messages;
+import dev.ninetwofive.claimmertp.economy.EconomyServices;
 import dev.ninetwofive.claimmertp.hook.PlaceholderApiHook;
 import dev.ninetwofive.claimmertp.platform.ServerPlatform;
 import dev.ninetwofive.claimmertp.scheduler.TaskScheduler;
@@ -12,7 +13,12 @@ import dev.ninetwofive.claimmertp.search.LocationFinder;
 import dev.ninetwofive.claimmertp.search.RtpSearchService;
 import dev.ninetwofive.claimmertp.search.SearchQueue;
 import dev.ninetwofive.claimmertp.settings.RtpSettings;
+import dev.ninetwofive.claimmertp.teleport.CooldownManager;
+import dev.ninetwofive.claimmertp.teleport.CooldownStorage;
+import dev.ninetwofive.claimmertp.teleport.TeleportService;
+import dev.ninetwofive.claimmertp.teleport.WarmupManager;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
@@ -42,6 +48,10 @@ public final class ClaimMeRTPPlugin extends JavaPlugin {
     private ClaimProviderHolder claims;
     private LocationFinder finder;
     private RtpSearchService search;
+    private CooldownManager cooldowns;
+    private CooldownStorage cooldownStorage;
+    private WarmupManager warmups;
+    private TeleportService teleports;
 
     @Override
     public void onEnable() {
@@ -67,11 +77,16 @@ public final class ClaimMeRTPPlugin extends JavaPlugin {
 
         hookIntegrations();
         startSearchEngine();
+        startTeleportServices();
         getLogger().info("Enabled on " + platform.displayName() + " (" + getServer().getVersion() + ").");
     }
 
     @Override
     public void onDisable() {
+        if (teleports != null) {
+            teleports.shutdown();
+        }
+        saveCooldownsNow();
         if (search != null) {
             search.cache().stop();
             search.queue().clear();
@@ -84,6 +99,8 @@ public final class ClaimMeRTPPlugin extends JavaPlugin {
         }
         search = null;
         finder = null;
+        teleports = null;
+        warmups = null;
     }
 
     /**
@@ -160,6 +177,77 @@ public final class ClaimMeRTPPlugin extends JavaPlugin {
      */
     public @NotNull ServerPlatform platform() {
         return requireEnabled(platform);
+    }
+
+    /**
+     * Returns the teleport service: the entry point for running an RTP.
+     *
+     * @return the teleport service
+     * @throws IllegalStateException if the plugin is not enabled
+     */
+    public @NotNull TeleportService teleports() {
+        return requireEnabled(teleports);
+    }
+
+    /**
+     * Returns the warmup manager, for move / damage listeners.
+     *
+     * @return the warmup manager
+     * @throws IllegalStateException if the plugin is not enabled
+     */
+    public @NotNull WarmupManager warmups() {
+        return requireEnabled(warmups);
+    }
+
+    /**
+     * Returns the cooldown manager.
+     *
+     * @return the cooldown manager
+     * @throws IllegalStateException if the plugin is not enabled
+     */
+    public @NotNull CooldownManager cooldowns() {
+        return requireEnabled(cooldowns);
+    }
+
+    private void startTeleportServices() {
+        cooldowns = new CooldownManager();
+        cooldownStorage = new CooldownStorage(getDataFolder().toPath().resolve(CooldownStorage.FILE_NAME));
+        if (settings.cooldown().persist()) {
+            try {
+                cooldowns.load(cooldownStorage.load(message -> getLogger().warning(message)));
+            } catch (IOException error) {
+                getLogger().log(Level.WARNING, "Could not read " + CooldownStorage.FILE_NAME + "; starting with no cooldowns", error);
+            }
+        }
+        scheduler.runAsyncTimer(this::saveCooldownsIfDirty, Duration.ofSeconds(30), Duration.ofSeconds(30));
+        warmups = new WarmupManager(scheduler, messages, () -> settings().warmup());
+        teleports = new TeleportService(scheduler, this::settings, messages, search, warmups, cooldowns,
+                () -> EconomyServices.detect(getServer()), getLogger());
+    }
+
+    /** Runs on an async thread. */
+    private void saveCooldownsIfDirty() {
+        RtpSettings current = settings;
+        if (current == null || !current.cooldown().persist() || !cooldowns.takeDirty()) {
+            return;
+        }
+        try {
+            cooldownStorage.save(cooldowns.snapshot());
+        } catch (IOException error) {
+            getLogger().log(Level.WARNING, "Could not save " + CooldownStorage.FILE_NAME, error);
+        }
+    }
+
+    private void saveCooldownsNow() {
+        RtpSettings current = settings;
+        if (cooldowns == null || cooldownStorage == null || current == null || !current.cooldown().persist()) {
+            return;
+        }
+        try {
+            cooldownStorage.save(cooldowns.snapshot());
+        } catch (IOException error) {
+            getLogger().log(Level.WARNING, "Could not save " + CooldownStorage.FILE_NAME + " on shutdown", error);
+        }
     }
 
     private @NotNull RtpSettings parseSettings() {

@@ -57,6 +57,18 @@ class RtpSettingsTest {
         assertTrue(s.safety().minY().isEmpty());
         assertTrue(s.safety().maxY().isEmpty());
         assertTrue(s.safety().blacklistedBiomes().contains(NamespacedKey.minecraft("deep_dark")));
+
+        assertTrue(s.warmup().isActive());
+        assertEquals(5, s.warmup().seconds());
+        assertEquals(0.5, s.warmup().moveTolerance());
+        assertEquals(300, s.cooldown().seconds());
+        assertEquals(java.util.Map.of("vip", 120, "mvp", 30), s.cooldown().groups());
+        assertFalse(s.economy().enabled());
+        assertEquals(100.0, s.economy().cost());
+        assertTrue(s.economy().chargeUpfront());
+        assertEquals(3, s.teleport().invulnerabilitySeconds());
+        assertEquals(NamespacedKey.minecraft("entity.enderman.teleport"), s.teleport().sound());
+        assertEquals(1500, s.teleport().titleStayMs());
     }
 
     @Test
