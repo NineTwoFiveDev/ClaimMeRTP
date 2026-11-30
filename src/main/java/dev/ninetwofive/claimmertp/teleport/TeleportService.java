@@ -85,6 +85,8 @@ public final class TeleportService {
     private final Map<UUID, Request> pending = new ConcurrentHashMap<>();
     private final Map<UUID, Long> protectedUntil = new ConcurrentHashMap<>();
     private volatile boolean shutdown;
+    /** Set once the "RTP is free" warning has been logged; cleared when the economy comes back. */
+    private volatile boolean warnedNoEconomy;
 
     /**
      * Creates the service.
@@ -95,7 +97,7 @@ public final class TeleportService {
      * @param search    the location search
      * @param warmups   the warmup manager
      * @param cooldowns the cooldown manager
-     * @param economy   supplies the economy service (re-read per request so Vault can load late)
+     * @param economy   supplies the economy service (re-read per request so NineTwoFiveBanking can load late)
      * @param logger    for unexpected errors
      */
     public TeleportService(@NotNull TaskScheduler scheduler, @NotNull Supplier<RtpSettings> settings,
@@ -258,14 +260,15 @@ public final class TeleportService {
         // Cost.
         EconomySettings eco = snapshot.economy();
         double cost = options.applyCost() ? costFor(player::hasPermission, eco, ws) : 0.0;
+        EconomyService money = cost > 0 ? economy.get() : null;
+        if (money != null && !usable(money)) {
+            // No NineTwoFiveBanking: let the player go for free rather than block /rtp.
+            cost = 0.0;
+            money = null;
+        }
         request.cost = cost;
-        if (cost > 0) {
-            EconomyService money = economy.get();
+        if (money != null) {
             request.economy = money;
-            if (!money.isAvailable()) {
-                messages.send(player, "economy.unavailable");
-                return request.finishQuietly(RtpOutcome.ECONOMY_UNAVAILABLE);
-            }
             double balance = money.balance(player);
             if (balance < cost) {
                 sendInsufficient(player, money, cost, balance);
@@ -316,6 +319,22 @@ public final class TeleportService {
             request.warmupDone();
         }
         return request.outcome;
+    }
+
+    /**
+     * Returns whether charges can be made. When they cannot, logs one warning that RTP costs are switched on but
+     * teleports are free because NineTwoFiveBanking is missing, and logs it again only after it has come back.
+     */
+    private boolean usable(@NotNull EconomyService money) {
+        if (money.isAvailable()) {
+            warnedNoEconomy = false;
+            return true;
+        }
+        if (!warnedNoEconomy) {
+            warnedNoEconomy = true;
+            logger.warning("economy.enabled is true but NineTwoFiveBanking is not available: RTP is free until it is.");
+        }
+        return false;
     }
 
     private void sendInsufficient(@NotNull Player player, @NotNull EconomyService money, double cost, double balance) {
@@ -436,13 +455,17 @@ public final class TeleportService {
                 if (cost > 0 && charged == 0) {
                     EconomyService money = economy != null ? economy : TeleportService.this.economy.get();
                     economy = money;
-                    if (!money.withdraw(player, cost)) {
+                    if (!usable(money)) {
+                        cost = 0.0;
+                    } else if (!money.withdraw(player, cost)) {
                         sendInsufficient(player, money, cost, money.balance(player));
                         finish(RtpOutcome.INSUFFICIENT_FUNDS);
                         return;
                     }
-                    charged = cost;
-                    messages.send(player, "economy.charged", Placeholder.unparsed("amount", money.format(cost)));
+                    if (cost > 0) {
+                        charged = cost;
+                        messages.send(player, "economy.charged", Placeholder.unparsed("amount", money.format(cost)));
+                    }
                 }
                 preload(target.location(), snapshot.teleport().preloadRadius())
                         .thenCompose(ignored -> scheduler.teleport(player, target.location(),

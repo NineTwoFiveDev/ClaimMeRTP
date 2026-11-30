@@ -12,8 +12,10 @@ Runs on **Paper**, **Purpur** and **Folia** (Minecraft 1.21.4 and newer, matchin
 ```
 
 BoostedYAML (and its SnakeYAML Engine dependency) is shaded and relocated to
-`dev.ninetwofive.claimmertp.libs`. Paper API, ClaimMe (public `ClaimMeApi` from release V1.1.0, via JitPack), Vault and
-PlaceholderAPI are `compileOnly`.
+`dev.ninetwofive.claimmertp.libs`. Paper API, ClaimMe (public `ClaimMeApi` from release V1.1.0, via JitPack) and
+PlaceholderAPI are `compileOnly`. NineTwoFiveBanking's public API (1.0.0, commit 96f6eaf) is copied into
+`src/bankingApi` and is also compile-only; the installed plugin provides it at runtime. If NineTwoFiveBanking is
+missing while `economy.enabled` is on, /rtp is free and a warning is logged.
 
 ## Threading rules
 
@@ -167,7 +169,7 @@ ClaimMeRTP/
         │   └── RtpOptions.java, RtpOutcome.java, WarmupCancelReason.java  ✓
         ├── economy/                         ✓ Phase 3
         │   ├── EconomyService.java          ✓ charge / refund abstraction
-        │   ├── VaultEconomy.java            ✓ Vault adapter (only class touching Vault)
+        │   ├── BankingEconomy.java          ✓ NineTwoFiveBanking adapter (only class touching its API)
         │   ├── EconomyServices.java, NoEconomy.java  ✓
         ├── util/
         │   ├── Text.java                    ✓ biome display names

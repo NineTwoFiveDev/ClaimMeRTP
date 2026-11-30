@@ -11,6 +11,13 @@ java {
     toolchain.languageVersion.set(JavaLanguageVersion.of(21))
 }
 
+/**
+ * NineTwoFiveBanking's public API, copied from NineTwoFiveBanking 1.0.0 (api module, commit 96f6eaf) into
+ * src/bankingApi because it is not on a Maven repository. The plugin compiles against it for RTP costs; the
+ * installed NineTwoFiveBanking jar provides the classes at runtime, so it is never shaded.
+ */
+val bankingApi: SourceSet = sourceSets.create("bankingApi")
+
 dependencies {
     // Server API: provided at runtime by Paper / Purpur / Folia. Includes Adventure + MiniMessage natively.
     compileOnly("io.papermc.paper:paper-api:$minecraftVersion-R0.1-SNAPSHOT")
@@ -20,9 +27,9 @@ dependencies {
     compileOnly("com.github.NineTwoFiveDev:ClaimMe:V1.1.0:thin") {
         isTransitive = false
     }
-    compileOnly("com.github.MilkBowl:VaultAPI:1.7.1") {
-        exclude(group = "org.bukkit", module = "bukkit")
-    }
+    compileOnly(bankingApi.output)
+    "bankingApiCompileOnly"("io.papermc.paper:paper-api:$minecraftVersion-R0.1-SNAPSHOT")
+    "bankingApiCompileOnly"("org.jetbrains:annotations:26.0.2")
     compileOnly("me.clip:placeholderapi:2.11.6")
 
     // Shaded + relocated.

@@ -10,7 +10,7 @@ description: Claim-safe, hazard-safe random teleport for ClaimMe servers. Paper,
 website: https://github.com/NineTwoFiveDev/ClaimMeRTP
 softdepend:
   - ClaimMe
-  - Vault
+  - NineTwoFiveBanking
   - PlaceholderAPI
 
 commands:
@@ -45,7 +45,7 @@ permissions:
     description: Skip the RTP warmup.
     default: op
   claimmertp.bypass.cost:
-    description: Skip the Vault RTP cost.
+    description: Skip the RTP cost.
     default: op
   claimmertp.admin:
     description: Access /claimrtpadmin.

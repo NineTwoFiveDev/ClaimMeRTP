@@ -47,8 +47,8 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class ClaimMeRTPPlugin extends JavaPlugin {
 
-    /** Vault plugin name, as declared in {@code plugin.yml}. */
-    public static final String VAULT = "Vault";
+    /** NineTwoFiveBanking plugin name, as declared in {@code plugin.yml}. */
+    public static final String BANKING = "NineTwoFiveBanking";
 
     private ServerPlatform platform;
     private TaskScheduler scheduler;
@@ -385,7 +385,11 @@ public final class ClaimMeRTPPlugin extends JavaPlugin {
             getLogger().info("Hooked into PlaceholderAPI.");
         }
 
-        logSoftDependency(plugins, VAULT, "RTP costs are disabled");
+        logSoftDependency(plugins, BANKING, "RTP is free");
+        if (!plugins.isPluginEnabled(BANKING) && settings().economy().enabled()) {
+            getLogger().warning("economy.enabled is true in config.yml but NineTwoFiveBanking is not installed: "
+                    + "players can use /rtp for free.");
+        }
     }
 
     private void logSoftDependency(@NotNull PluginManager plugins, @NotNull String name, @NotNull String whenMissing) {
