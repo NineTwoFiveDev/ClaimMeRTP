@@ -15,7 +15,10 @@ public enum RtpOutcome {
     ON_COOLDOWN,
     /** The player can't afford it. */
     INSUFFICIENT_FUNDS,
-    /** A cost applies but no economy is available. */
+    /**
+     * A cost applies but no economy is available. No longer returned: without NineTwoFiveBanking the teleport is
+     * free instead. Kept so code that switches on outcomes still compiles.
+     */
     ECONOMY_UNAVAILABLE,
     /** Too many searches are queued. */
     QUEUE_FULL,

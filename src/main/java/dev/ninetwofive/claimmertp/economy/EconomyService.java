@@ -4,7 +4,7 @@ import org.bukkit.OfflinePlayer;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Money for RTP costs. Implementations wrap Vault or do nothing.
+ * Money for RTP costs. Implementations wrap NineTwoFiveBanking or do nothing.
  *
  * <p><b>Thread:</b> call these from the player's own thread (the entity scheduler), or the global
  * thread for offline players. Economy plugins written for Folia expect that; others expect the main

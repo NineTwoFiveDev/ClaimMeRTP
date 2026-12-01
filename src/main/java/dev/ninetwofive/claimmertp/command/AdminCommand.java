@@ -248,7 +248,7 @@ public final class AdminCommand implements TabExecutor {
         sendLines(sender, "admin.debug",
                 Placeholder.unparsed("platform", plugin.platform().displayName()),
                 Placeholder.unparsed("claims", plugin.claimProviderName()),
-                Placeholder.unparsed("economy", EconomyServices.detect(server).isAvailable() ? "Vault" : "none"),
+                Placeholder.unparsed("economy", EconomyServices.detect(server).isAvailable() ? "NineTwoFiveBanking" : "none"),
                 Placeholder.unparsed("running", Integer.toString(queue.runningCount())),
                 Placeholder.unparsed("queued", Integer.toString(queue.waitingCount())),
                 Placeholder.unparsed("cache", cache.length() == 0 ? "-" : cache.toString()),

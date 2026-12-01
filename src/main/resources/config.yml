@@ -171,7 +171,7 @@ cooldown:
     mvp: 30
 
 # ──────────────────────────────────────────────────────────────────────
-#  Economy (requires Vault and an economy plugin)
+#  Economy (requires NineTwoFiveBanking; without it, RTP is free)
 # ──────────────────────────────────────────────────────────────────────
 economy:
   enabled: false

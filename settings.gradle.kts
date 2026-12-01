@@ -19,7 +19,6 @@ dependencyResolutionManagement {
         maven("https://jitpack.io") {
             name = "jitpack"
             content {
-                includeGroup("com.github.MilkBowl")
                 includeGroup("com.github.NineTwoFiveDev")
             }
         }

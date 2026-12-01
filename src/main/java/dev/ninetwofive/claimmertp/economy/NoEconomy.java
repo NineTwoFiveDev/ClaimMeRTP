@@ -5,7 +5,7 @@ import org.bukkit.OfflinePlayer;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Used when Vault or an economy plugin is missing. Never charges.
+ * Used when NineTwoFiveBanking is missing. Never charges, so RTP is free.
  */
 public final class NoEconomy implements EconomyService {
 
